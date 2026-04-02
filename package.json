@@ -1,0 +1,19 @@
+{
+  "name": "citas",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "test": "jest --resetModules",
+    "test:watch": "jest --watch --resetModules",
+    "test:coverage": "jest --coverage --resetModules"
+  },
+  "jest": {
+    "testEnvironment": "node"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  },
+  "dependencies": {
+    "express": "^5.2.1"
+  }
+}
