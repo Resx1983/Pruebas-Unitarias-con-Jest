@@ -123,6 +123,171 @@ describe('validarCita', () => {
 
 });
 
+describe('cancelarCita', () => {
+
+  beforeEach(() => resetearEstado());
+
+  // ─────────────────────────────────────────────
+  // CASOS POSITIVOS — entradas completamente válidas
+  // ─────────────────────────────────────────────
+
+  it('debería cancelar una cita existente con éxito', () => {
+    // Escenario: Se crea una cita y luego se cancela usando su ID.
+    // Verifica: ok sea true y el campo cancelada del objeto cita sea true.
+    const { cita } = crearCita('Juan Pérez', '2025-10-10', '10:00', 'Dr. Casa');
+    const resultado = cancelarCita(cita.id);
+    expect(resultado.ok).toBe(true);
+    expect(resultado.cita.cancelada).toBe(true);
+  });
+
+  it('debería permitir cancelar la primera cita de varias registros', () => {
+    // Escenario: Se crean múltiples citas y se cancela la primera (ID 1).
+    // Verifica: Que el ID autoincremental y la cancelación por ID funcionen.
+    crearCita('Paciente 1', '2025-11-01', '08:00', 'Médico A');
+    crearCita('Paciente 2', '2025-11-01', '09:00', 'Médico B');
+    const resultado = cancelarCita(1);
+    expect(resultado.ok).toBe(true);
+    expect(resultado.cita.id).toBe(1);
+    expect(resultado.cita.cancelada).toBe(true);
+  });
+
+  it('debería permitir cancelar la última cita creada en el sistema', () => {
+    // Escenario: Se crean varias citas y se cancela la más reciente (último ID).
+    // Verifica: Que el sistema localice correctamente el último elemento agregado.
+    crearCita('Paciente 1', '2025-12-01', '08:00', 'Médico A');
+    const { cita } = crearCita('Paciente 2', '2025-12-01', '09:00', 'Médico B');
+    const resultado = cancelarCita(cita.id);
+    expect(resultado.ok).toBe(true);
+    expect(resultado.cita.id).toBe(2);
+    expect(resultado.cita.cancelada).toBe(true);
+  });
+
+  // ─────────────────────────────────────────────
+  // CASOS NEGATIVOS — errores o estados inválidos
+  // ─────────────────────────────────────────────
+
+  it('debería fallar al intentar cancelar una cita con ID inexistente', () => {
+    // Escenario: Se intenta cancelar un ID que no ha sido generado (999).
+    // Verifica: ok sea false y el mensaje de error sea el esperado.
+    const resultado = cancelarCita(999);
+    expect(resultado.ok).toBe(false);
+    expect(resultado.error).toBe('Cita no encontrada');
+  });
+
+  it('debería fallar al intentar cancelar una cita que ya está cancelada (doble cancelación)', () => {
+    // Escenario: Se cancela una cita una vez y se intenta cancelar de nuevo.
+    // Verifica: Que el sistema detecte la doble cancelación y devuelva el error específico.
+    const { cita } = crearCita('Laura Casar', '2025-10-15', '11:00', 'Dr. Muelas');
+    cancelarCita(cita.id); // Primera cancelación exitosa
+    const resultado = cancelarCita(cita.id); // Segunda cancelación fallida
+    expect(resultado.ok).toBe(false);
+    expect(resultado.error).toBe('La cita ya está cancelada');
+  });
+
+  it('debería fallar si se envía un ID nulo o indefinido como parámetro', () => {
+    // Escenario: El parámetro ID no es válido (null).
+    // Verifica: Que la búsqueda falle al no encontrar coincidencia por id === null.
+    const resultado = cancelarCita(null);
+    expect(resultado.ok).toBe(false);
+    expect(resultado.error).toBe('Cita no encontrada');
+  });
+
+  // ─────────────────────────────────────────────
+  // VALORES LÍMITE
+  // ─────────────────────────────────────────────
+
+  it('debería funcionar correctamente con el ID mínimo válido (1)', () => {
+    // Escenario: El primer registro del sistema tiene ID: 1.
+    // Verifica: Que el límite inferior de la secuencia de IDs sea procesable.
+    crearCita('Ana Vera', '2025-09-20', '15:00', 'Dra. Sol');
+    const resultado = cancelarCita(1);
+    expect(resultado.ok).toBe(true);
+    expect(resultado.cita.id).toBe(1);
+    expect(resultado.cita.cancelada).toBe(true);
+  });
+
+});
+
+describe('buscarCitasPaciente', () => {
+
+  beforeEach(() => resetearEstado());
+
+  // ─────────────────────────────────────────────
+  // CASOS POSITIVOS — búsquedas que encuentran datos
+  // ─────────────────────────────────────────────
+
+  it('debería encontrar citas por nombre completo exacto', () => {
+    // Escenario: Buscar un paciente usando su nombre completo tal cual se registró.
+    // Verifica: Que devuelva ok:true y un array con la cita correspondiente.
+    crearCita('Héctor Camacho', '2025-05-10', '10:00', 'Dr. Especialista');
+    const resultado = buscarCitasPaciente('Héctor Camacho');
+    expect(resultado.ok).toBe(true);
+    expect(resultado.citas.length).toBe(1);
+    expect(resultado.citas[0].paciente).toBe('Héctor Camacho');
+  });
+
+  it('debería encontrar citas por coincidencia parcial del nombre', () => {
+    // Escenario: Buscar solo "Camacho" cuando el registro completo es "Héctor Camacho".
+    // Verifica: Que el filtro use .includes() internamente con éxito.
+    crearCita('Héctor Camacho', '2025-05-10', '10:00', 'Dr. Especialista');
+    const resultado = buscarCitasPaciente('Camacho');
+    expect(resultado.ok).toBe(true);
+    expect(resultado.citas.length).toBe(1);
+  });
+
+  it('debería ser insensible a mayúsculas y minúsculas en la búsqueda', () => {
+    // Escenario: Registrar "MARÍA LÓPEZ" y buscar usando "maría lópez".
+    // Verifica: Que la comparación sea case-insensitive (ambas a toLowerCase).
+    crearCita('MARÍA LÓPEZ', '2025-06-12', '09:00', 'Dr. Test');
+    const resultado = buscarCitasPaciente('maría lópez');
+    expect(resultado.ok).toBe(true);
+    expect(resultado.citas.length).toBe(1);
+  });
+
+  // ─────────────────────────────────────────────
+  // CASOS NEGATIVOS — búsquedas inválidas o sin éxito
+  // ─────────────────────────────────────────────
+
+  it('debería fallar si el nombre de búsqueda es una cadena vacía', () => {
+    // Escenario: Se envía "" a la función de búsqueda.
+    // Verifica: Que la guardia inicial detenga la ejecución con error.
+    const resultado = buscarCitasPaciente('');
+    expect(resultado.ok).toBe(false);
+    expect(resultado.error).toBe('Nombre de búsqueda vacío');
+  });
+
+  it('debería fallar si el nombre de búsqueda solo contiene espacios en blanco', () => {
+    // Escenario: Se envía "   " a la función.
+    // Verifica: Que el .trim() en la validación detecte falta de texto real.
+    const resultado = buscarCitasPaciente('   ');
+    expect(resultado.ok).toBe(false);
+    expect(resultado.error).toBe('Nombre de búsqueda vacío');
+  });
+
+  it('debería retornar una lista vacía si el paciente no está registrado', () => {
+    // Escenario: Se busca un nombre que simplemente no existe en los registros.
+    // Verifica: Que la operación sea exitosa (ok:true) pero sin resultados.
+    crearCita('Juan Pérez', '2025-01-01', '10:00', 'Dr. A');
+    const resultado = buscarCitasPaciente('Zulma');
+    expect(resultado.ok).toBe(true);
+    expect(resultado.citas.length).toBe(0);
+  });
+
+  // ─────────────────────────────────────────────
+  // VALORES LÍMITE
+  // ─────────────────────────────────────────────
+
+  it('debería ignorar espacios accidentales al inicio o final del término de búsqueda', () => {
+    // Escenario: Buscar "  Juan  " cuando el registro es "Juan Pérez".
+    // Verifica: Que el .trim() sobre el parámetro de búsqueda funcione.
+    crearCita('Juan Pérez', '2025-01-01', '10:00', 'Dr. A');
+    const resultado = buscarCitasPaciente('  Juan  ');
+    expect(resultado.ok).toBe(true);
+    expect(resultado.citas.length).toBe(1);
+  });
+
+});
+
 describe('crearCita', () => {
 
   beforeEach(() => resetearEstado());
