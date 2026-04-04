@@ -456,3 +456,8 @@ describe('crearCita', () => {
   });
 
 });
+
+it('crearCita() genera IDs autoincrementales', () => {
+const r1 = crearCita('Juan Pérez', '2026-09-10', '09:00', 'Dra. López'); const r2 = crearCita('María Gil', '2026-09-11', '10:00', 'Dr. Soto'); expect(r1.cita.id).toBe(1);
+expect(r2.cita.id).toBe(2);
+});
